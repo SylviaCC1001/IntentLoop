@@ -15,6 +15,7 @@ type MarkdownReviewWorkspaceProps = {
   versionId: string | null;
   comments: ReviewComment[];
   canComment: boolean;
+  jointTitle?: string;
 };
 
 const desktopQuery = "(min-width: 1024px)";
@@ -31,11 +32,13 @@ export default function MarkdownReviewWorkspace({
   versionId,
   comments,
   canComment,
+  jointTitle,
 }: MarkdownReviewWorkspaceProps) {
   const [selectedAnchor, setSelectedAnchor] =
     useState<CommentAnchor | null>(null);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const joint = jointTitle !== undefined;
+  const [panelOpen, setPanelOpen] = useState(!joint);
   const [sheetOpen, setSheetOpen] = useState(false);
   const desktop = useSyncExternalStore(subscribeToLayout, () => window.matchMedia(desktopQuery).matches, () => true);
 
@@ -50,9 +53,11 @@ export default function MarkdownReviewWorkspace({
     [comments]
   );
 
+  const inlinePanel = joint || desktop;
+
   function selectAnchor(anchor: CommentAnchor, commentId?: string) {
     if (!canComment) return;
-    if (desktop) setPanelOpen(true);
+    if (inlinePanel) setPanelOpen(true);
     else setSheetOpen(true);
     if (commentId) {
       setActiveCommentId(commentId);
@@ -77,7 +82,7 @@ export default function MarkdownReviewWorkspace({
         className="min-w-0 rounded-lg border border-border bg-card"
       >
         <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-medium">文档预览</h2>
+          <h2 className="text-sm font-medium">{joint ? "PRD 对照" : "文档预览"}</h2>
           <p className="text-xs text-muted-foreground">只读渲染视图</p>
         </div>
         <article className="mx-auto min-h-[680px] max-w-4xl px-4 py-5 sm:px-7 lg:px-9">
@@ -94,27 +99,62 @@ export default function MarkdownReviewWorkspace({
       comments={openSelectionComments}
       selectedAnchor={selectedAnchor}
       activeCommentId={activeCommentId}
-      onCollapse={() => desktop ? setPanelOpen(false) : setSheetOpen(false)}
+      onCollapse={() => inlinePanel ? setPanelOpen(false) : setSheetOpen(false)}
       onFinishDraft={() => {
         setSelectedAnchor(null);
         setSheetOpen(false);
       }}
-      className="max-h-full overflow-hidden rounded-lg"
+      className={joint ? "overflow-y-auto border-0 shadow-none" : "max-h-full overflow-hidden rounded-lg"}
     />
   );
   const openButton = (
     <button
       type="button"
-      onClick={() => desktop ? setPanelOpen(true) : setSheetOpen(true)}
+      onClick={() => inlinePanel ? setPanelOpen(true) : setSheetOpen(true)}
       className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm shadow-sm hover:bg-muted"
-      aria-label="展开注释"
-      title="展开注释"
+      aria-label={joint ? "展开 PRD 注释" : "展开注释"}
+      title={joint ? "展开 PRD 注释" : "展开注释"}
     >
       <MessageSquareText size={16} />
-      <span className="lg:hidden">注释</span>
+      <span className={joint ? undefined : "lg:hidden"}>注释</span>
       {openSelectionComments.length > 0 && <span>{openSelectionComments.length}</span>}
     </button>
   );
+
+  const documentPane = (
+    <section className={`min-w-0 rounded-lg border border-border bg-card ${joint ? "flex h-[min(760px,85dvh)] min-h-96 flex-col" : ""}`}>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-medium">{joint ? "PRD 对照" : "评审预览"}</h2>
+          {joint && <p className="truncate text-xs text-muted-foreground" title={jointTitle}>{jointTitle}</p>}
+          <p className="text-xs text-muted-foreground">选中文字后添加注释。</p>
+        </div>
+        {joint ? (
+          !panelOpen && openButton
+        ) : (
+          <span className="shrink-0 rounded border border-border px-2 py-1 text-xs text-muted-foreground">
+            {openSelectionComments.length} 条待处理
+          </span>
+        )}
+      </div>
+      <article
+        data-prd-scroll-area={joint ? "joint" : undefined}
+        className={joint ? "min-h-0 flex-1 overflow-auto px-4 py-3" : "mx-auto min-h-[680px] max-w-4xl px-4 py-5 sm:px-7 lg:px-9"}
+      >
+        <MarkdownPreview
+          content={content}
+          selectionComments={openSelectionComments}
+          onSelectCommentAnchor={selectAnchor}
+        />
+      </article>
+      {joint && panelOpen && (
+        <div className="flex max-h-[60%] flex-col overflow-hidden rounded-b-lg border-t border-border">
+          {panel}
+        </div>
+      )}
+    </section>
+  );
+  if (joint) return documentPane;
 
   return (
     <div
@@ -122,27 +162,7 @@ export default function MarkdownReviewWorkspace({
         panelOpen ? "lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22vw)]" : "lg:grid-cols-[minmax(0,1fr)_auto]"
       }`}
     >
-      <section className="min-w-0 rounded-lg border border-border bg-card">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <div>
-            <h2 className="text-sm font-medium">评审预览</h2>
-            <p className="text-xs text-muted-foreground">
-              选中文字后添加注释。
-            </p>
-          </div>
-          <span className="rounded border border-border px-2 py-1 text-xs text-muted-foreground">
-            {openSelectionComments.length} 条待处理
-          </span>
-        </div>
-
-        <article className="mx-auto min-h-[680px] max-w-4xl px-4 py-5 sm:px-7 lg:px-9">
-          <MarkdownPreview
-            content={content}
-            selectionComments={openSelectionComments}
-            onSelectCommentAnchor={selectAnchor}
-          />
-        </article>
-      </section>
+      {documentPane}
 
       {desktop ? (
         <aside className="sticky top-3 flex max-h-[calc(100dvh-1.5rem)] flex-col">

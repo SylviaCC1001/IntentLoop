@@ -7,7 +7,7 @@ import {
   canModifySolutions,
   canParticipateInReview,
 } from "@/lib/auth/permissions";
-import { schema } from "@/lib/db";
+import { schema, type TenantDatabase } from "@/lib/db";
 import { getRequestContext } from "@/lib/tenants/server";
 import { recordProjectRead } from "@/lib/project-reads";
 import MarkdownEditor from "@/components/MarkdownEditor";
@@ -30,6 +30,25 @@ function formatDate(date: Date) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+function getOpenReviewComments(db: TenantDatabase, documentId: string, versionId: string) {
+  const { comments, users } = schema;
+  return db.select({
+    id: comments.id,
+    body: comments.body,
+    status: comments.status,
+    anchorType: comments.anchorType,
+    anchorData: comments.anchorData,
+    createdAt: comments.createdAt,
+    author: { displayName: users.displayName, avatarColor: users.avatarColor },
+  })
+    .from(comments)
+    .leftJoin(users, eq(users.id, comments.createdBy))
+    .where(and(eq(comments.documentId, documentId), eq(comments.versionId, versionId), eq(comments.status, "open")))
+    .orderBy(desc(comments.createdAt))
+    .all()
+    .map((comment) => ({ ...comment, createdAt: comment.createdAt.toISOString() }));
 }
 
 function prototypeSrc(storagePath: string | null | undefined) {
@@ -168,10 +187,9 @@ export default async function DocumentDetailPage({
     ? db
         .select()
         .from(schema.versions)
-        .where(eq(schema.versions.id, linkedPrdDocument.currentVersionId))
+        .where(and(eq(schema.versions.id, linkedPrdDocument.currentVersionId), eq(schema.versions.documentId, linkedPrdDocument.id)))
         .get()
     : null;
-  const linkedPrdContent = linkedPrdVersion?.content ?? "";
   const currentVersion = document.currentVersionId
     ? db
         .select()
@@ -197,28 +215,18 @@ export default async function DocumentDetailPage({
         .where(eq(schema.versions.id, linkedPrototypeDocument.currentVersionId))
         .get()
     : null;
-  const commentVersion =
-    document.type === "md" ? currentVersion : selectedPrototypeVersion;
-  const comments = commentVersion
-    ? db
-        .select()
-        .from(schema.comments)
-        .where(
-          and(
-            eq(schema.comments.documentId, document.id),
-            eq(schema.comments.versionId, commentVersion.id)
-          )
-        )
-        .orderBy(desc(schema.comments.createdAt))
-        .all()
+  const reviewingPrd = (document.type === "md" && mode === "review") || mode === "joint";
+  const openSelectionComments = canReview && reviewingPrd && linkedPrdDocument && linkedPrdVersion
+    ? getOpenReviewComments(db, linkedPrdDocument.id, linkedPrdVersion.id).filter(
+        ({ anchorData }) => anchorData.type === "element" && anchorData.kind === "selection"
+      )
     : [];
-  const users = comments.length ? db.select().from(schema.users).all() : [];
-  const userMap = Object.fromEntries(
-    users.map((user) => [
-      user.id,
-      { displayName: user.displayName, avatarColor: user.avatarColor },
-    ])
-  );
+  const openPrototypeComments = canReview && isPrototypeDocument && mode !== "preview" && selectedPrototypeVersion
+    ? getOpenReviewComments(db, document.id, selectedPrototypeVersion.id).filter(
+        ({ anchorData }) => anchorData.type === "element" &&
+          (anchorData.kind === "prototype-rect" || anchorData.kind === "prototype-element")
+      )
+    : [];
   const Icon = document.type === "md" ? FileText : FileCode2;
   const protoSrc = prototypeSrc(selectedPrototypeVersion?.storagePath);
   const scopePrdHref = linkedPrdDocument ? `/docs/${linkedPrdDocument.id}?mode=review` : null;
@@ -238,29 +246,6 @@ export default async function DocumentDetailPage({
     : null;
   const scopeActive =
     document.type === "md" ? "prd" : mode === "joint" ? "joint" : "html";
-  const mappedComments = comments.map((comment) => ({
-    id: comment.id,
-    body: comment.body,
-    status: comment.status,
-    anchorType: comment.anchorType,
-    anchorData: comment.anchorData,
-    createdAt: comment.createdAt.toISOString(),
-    author: userMap[comment.createdBy] ?? null,
-  }));
-  const openSelectionComments = mappedComments.filter(
-    (comment) =>
-      comment.status === "open" &&
-      comment.anchorData.type === "element" &&
-      comment.anchorData.kind === "selection"
-  );
-  const openPrototypeComments = mappedComments.filter(
-    (comment) =>
-      comment.status === "open" &&
-      comment.anchorData.type === "element" &&
-      (comment.anchorData.kind === "prototype-rect" ||
-        comment.anchorData.kind === "prototype-element")
-  );
-
   return (
     <div className="space-y-6 p-6">
       <header className="space-y-4">
@@ -399,8 +384,17 @@ export default async function DocumentDetailPage({
 
       {isPrototypeDocument && mode === "joint" && (
         <ResizableJointReviewLayout
-          prdTitle={linkedPrdDocument?.title ?? null}
-          prdContent={linkedPrdContent}
+          prd={linkedPrdDocument && (
+            <MarkdownReviewWorkspace
+              key={linkedPrdVersion?.id ?? linkedPrdDocument.id}
+              jointTitle={linkedPrdDocument.title}
+              documentId={linkedPrdDocument.id}
+              versionId={linkedPrdVersion?.id ?? null}
+              content={linkedPrdVersion?.content ?? ""}
+              comments={openSelectionComments}
+              canComment={canReview && Boolean(linkedPrdVersion)}
+            />
+          )}
         >
           <PrototypeSandbox
             documentId={document.id}

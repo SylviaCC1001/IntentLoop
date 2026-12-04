@@ -31,50 +31,71 @@ export default function ActionsMenu({
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<ActionItem | null>(null);
   const [loading, setLoading] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  function updateMenuPosition() {
+  useLayoutEffect(() => {
     const button = buttonRef.current;
-    if (!button) return;
-    const rect = button.getBoundingClientRect();
-    const menuWidth = 176;
-    const margin = 8;
-    setMenuPosition({
-      top: rect.bottom + 6,
-      left: Math.max(margin, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - margin)),
-    });
-  }
+    if (!menu || !button) return;
+    const viewport = window.visualViewport;
+    const position = () => {
+      const anchor = button.getBoundingClientRect();
+      const margin = 8;
+      const gap = 6;
+      const left = (viewport?.offsetLeft ?? 0) + margin;
+      const top = (viewport?.offsetTop ?? 0) + margin;
+      const width = Math.max(0, (viewport?.width ?? document.documentElement.clientWidth) - 2 * margin);
+      const height = Math.max(0, (viewport?.height ?? document.documentElement.clientHeight) - 2 * margin);
+      menu.style.maxWidth = `${width}px`;
+
+      const below = Math.max(0, top + height - anchor.bottom - gap);
+      const above = Math.max(0, anchor.top - gap - top);
+      const naturalHeight = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
+      const openAbove = below < naturalHeight && above > below;
+      menu.style.maxHeight = `${Math.min(height, openAbove ? above : below)}px`;
+      const box = menu.getBoundingClientRect();
+      const y = openAbove ? anchor.top - gap - box.height : anchor.bottom + gap;
+      menu.style.top = `${Math.max(top, Math.min(y, top + height - box.height))}px`;
+      menu.style.left = `${Math.max(left, Math.min(anchor.right - box.width, left + width - box.width))}px`;
+      menu.style.visibility = "visible";
+    };
+
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(button);
+    observer.observe(menu);
+    window.addEventListener("scroll", position, true);
+    window.addEventListener("resize", position);
+    viewport?.addEventListener("scroll", position);
+    viewport?.addEventListener("resize", position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", position, true);
+      window.removeEventListener("resize", position);
+      viewport?.removeEventListener("scroll", position);
+      viewport?.removeEventListener("resize", position);
+    };
+  }, [menu]);
 
   useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(event: MouseEvent) {
+    if (!menu) return;
+    function handleClickOutside(event: PointerEvent) {
       const target = event.target as Node;
-      if (
-        !containerRef.current?.contains(target) &&
-        !menuRef.current?.contains(target)
-      ) {
+      if (!containerRef.current?.contains(target) && !menu?.contains(target)) setOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
         setOpen(false);
+        buttonRef.current?.focus({ preventScroll: true });
       }
     }
-    function handleWindowChange() {
-      updateMenuPosition();
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("resize", handleWindowChange);
-    window.addEventListener("scroll", handleWindowChange, true);
+    document.addEventListener("pointerdown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("resize", handleWindowChange);
-      window.removeEventListener("scroll", handleWindowChange, true);
+      document.removeEventListener("pointerdown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
-
-  useLayoutEffect(() => {
-    if (open) updateMenuPosition();
-  }, [open]);
+  }, [menu]);
 
   async function runItem(item: ActionItem) {
     if (item.danger) {
@@ -120,10 +141,9 @@ export default function ActionsMenu({
       {open && (
         <ClientPortal>
           <div
-            ref={menuRef}
+            ref={setMenu}
             role="menu"
-            className="fixed z-50 min-w-44 overflow-hidden rounded-xl border border-border bg-popover p-1 shadow-elev-3"
-            style={{ top: menuPosition.top, left: menuPosition.left }}
+            className="invisible fixed z-50 w-44 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 shadow-elev-3"
             onClick={(event) => event.stopPropagation()}
           >
             {items.map((item) => {

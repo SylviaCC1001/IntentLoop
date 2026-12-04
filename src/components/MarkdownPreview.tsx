@@ -131,8 +131,14 @@ function readSelection(root: HTMLElement): SelectionDraft | null {
   edge.collapse(backward);
   const rect = edge.getClientRects()[0] ?? range.getBoundingClientRect();
   const rootRect = root.getBoundingClientRect();
-  const center = Math.min(window.innerWidth - 48, Math.max(48, rect.left));
-  const top = Math.max(4, Math.min(window.innerHeight - 38, rect.top >= 42 ? rect.top - 38 : rect.bottom + 4));
+  const pane = root.closest("[data-prd-scroll-area]")?.getBoundingClientRect();
+  const leftEdge = Math.max(0, pane?.left ?? 0);
+  const rightEdge = Math.min(window.innerWidth, pane?.right ?? window.innerWidth);
+  const topEdge = Math.max(0, pane?.top ?? 0);
+  const bottomEdge = Math.min(window.innerHeight, pane?.bottom ?? window.innerHeight);
+  const center = Math.min(rightEdge - 48, Math.max(leftEdge + 48, rect.left));
+  const preferredTop = rect.top >= topEdge + 42 ? rect.top - 38 : rect.bottom + 4;
+  const top = Math.max(topEdge + 4, Math.min(bottomEdge - 38, preferredTop));
   return {
     anchor: {
       type: "element",

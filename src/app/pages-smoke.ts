@@ -2298,6 +2298,11 @@ async function assertPrototypeSandboxPage() {
     const prdVersionId = "page-smoke-prototype-prd-v1";
     const previousVersionId = "page-smoke-prototype-v1";
     const currentVersionId = "page-smoke-prototype-v2";
+    const prdContent = [
+      "# Prototype Linked PRD", "## Scope", "Use this PRD beside the prototype.",
+      ...Array.from({ length: 220 }, (_, i) => `第 ${i + 1} 项`), "联合验收结论",
+    ].join("\n\n");
+    const tailBlock = `line-${prdContent.split("\n").length}`;
     const dataDir = process.env.DATA_DIR || "./data";
     const prototypeRoot = path.join(dataDir, "prototypes", documentId);
     const previousStoragePath = path.posix.join(
@@ -2374,9 +2379,9 @@ async function assertPrototypeSandboxPage() {
       prdDocumentId,
       "prototype-prd-sha",
       "PRD v1",
-      "# Prototype Linked PRD\n\n## Scope\n\nUse this PRD beside the prototype.",
+      prdContent,
       null,
-      68,
+      Buffer.byteLength(prdContent),
       "page-smoke-user"
     );
     db.prepare(
@@ -2553,6 +2558,24 @@ async function assertPrototypeSandboxPage() {
         }
       }
 
+      const savedPrdComment = await fetch(`${baseUrl}/api/documents/${prdDocumentId}/comments`, {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          versionId: prdVersionId,
+          body: "联合评审文末批注",
+          anchor: {
+            type: "element", kind: "selection", selector: `[data-comment-anchor="${tailBlock}"]`,
+            blockId: tailBlock, selectedText: "验收", preview: "验收", textHash: "joint-smoke",
+            startOffset: 2, endOffset: 4,
+          },
+        }),
+      });
+      if (savedPrdComment.status !== 201) throw new Error("Joint PRD comment creation failed");
+      const { comment: prdComment } = await savedPrdComment.json();
+      const prdMark = `data-comment-id="${prdComment.id}">验收</mark>`;
+      const standalone = await fetch(`${baseUrl}/docs/${prdDocumentId}?mode=review`, { headers: { Cookie: cookie } });
+      if (!(await standalone.text()).includes(prdMark)) throw new Error("PRD review lost the joint comment");
       const jointResponse = await fetch(
         `${baseUrl}/docs/${documentId}?mode=joint&version=${previousVersionId}`,
         { headers: { Cookie: cookie } }
@@ -2580,6 +2603,9 @@ async function assertPrototypeSandboxPage() {
       for (const marker of [
         'data-prototype-viewport="1366x768"',
         'data-prototype-comment-panel="collapsed"',
+        prdMark,
+        'data-prd-scroll-area="joint"',
+        'aria-label="展开 PRD 注释"',
         'data-joint-review-resizable="true"',
         'aria-label="调整 PRD 对照宽度"',
       ]) {
