@@ -89,7 +89,7 @@ export default async function DocumentDetailPage({
   const requestedMode =
     query.mode === "joint" && isPrototypeDocument
       ? "joint"
-      : query.mode === "review"
+      : query.mode === "review" || query.mode === "preview"
         ? "review"
         : isPrototypeDocument
           ? "preview"
@@ -144,32 +144,33 @@ export default async function DocumentDetailPage({
     .where(eq(schema.versions.documentId, document.id))
     .orderBy(desc(schema.versions.createdAt))
     .all();
-  const selectedPrototypeVersion =
-    document.type !== "md" && query.version
+  const selectedVersion =
+    (isPrototypeDocument || mode === "review") && query.version
       ? versions.find((version) => version.id === query.version) ?? currentVersion
       : currentVersion;
   const reviewingPrd = (document.type === "md" && mode === "review") || mode === "joint";
-  const openSelectionComments = canReview && reviewingPrd && linkedPrdDocument && linkedPrdVersion
-    ? getOpenReviewComments(db, linkedPrdDocument.id, linkedPrdVersion.id).filter(
+  const reviewedPrdVersion = mode === "joint" ? linkedPrdVersion : selectedVersion;
+  const openSelectionComments = canReview && reviewingPrd && linkedPrdDocument && reviewedPrdVersion
+    ? getOpenReviewComments(db, linkedPrdDocument.id, reviewedPrdVersion.id).filter(
         ({ anchorData }) => anchorData.type === "element" && anchorData.kind === "selection"
       )
     : [];
-  const openPrototypeComments = canReview && isPrototypeDocument && mode !== "preview" && selectedPrototypeVersion
-    ? getOpenReviewComments(db, document.id, selectedPrototypeVersion.id).filter(
+  const openPrototypeComments = canReview && isPrototypeDocument && mode !== "preview" && selectedVersion
+    ? getOpenReviewComments(db, document.id, selectedVersion.id).filter(
         ({ anchorData }) => anchorData.type === "element" &&
           (anchorData.kind === "prototype-rect" || anchorData.kind === "prototype-element")
       )
     : [];
-  const protoSrc = prototypeSrc(selectedPrototypeVersion?.storagePath);
+  const protoSrc = prototypeSrc(selectedVersion?.storagePath);
   const backLabel = project ? `返回 ${project.name}` : "返回需求方案";
   const showReviewMenu = canReview && (mode === "joint" || mode === "review") &&
     (document.type === "md" || isPrototypeDocument);
 
   return (
-    <div className={`min-w-0 px-3 pb-4 pt-2 sm:px-4 ${mode === "joint" ? "flex flex-col gap-3 lg:h-dvh" : "space-y-3"}`}>
+    <div className={`min-w-0 px-3 pb-4 pt-2 sm:px-4 ${isPrototypeDocument && mode === "preview" ? "flex h-full flex-col gap-3" : mode === "joint" ? "flex flex-col gap-3 lg:h-dvh" : "space-y-3"}`}>
       <header data-document-toolbar="compact" className="relative flex min-w-0 shrink-0 items-center gap-1.5 border-b border-border pb-2 sm:gap-2">
         <Link
-          href={`/solutions/${document.projectId}`}
+          href={`/solutions/${document.projectId}${query.version && selectedVersion ? `?${isPrototypeDocument ? "prototypeVersion" : "prdVersion"}=${selectedVersion.id}` : ""}`}
           aria-label={backLabel}
           title={backLabel}
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -202,7 +203,7 @@ export default async function DocumentDetailPage({
           <ReviewModeMenu
             prdId={linkedPrdDocument?.id}
             prototypeId={linkedPrototypeDocument?.id}
-            prototypeVersionId={isPrototypeDocument ? selectedPrototypeVersion?.id : linkedPrototypeDocument?.currentVersionId}
+            prototypeVersionId={isPrototypeDocument ? selectedVersion?.id : linkedPrototypeDocument?.currentVersionId}
             active={document.type === "md" ? "prd" : mode === "joint" ? "joint" : "prototype"}
           />
         )}
@@ -229,9 +230,10 @@ export default async function DocumentDetailPage({
 
       {document.type === "md" && mode === "review" && (
         <MarkdownReviewWorkspace
+          key={selectedVersion?.id ?? document.id}
           documentId={document.id}
-          content={content}
-          versionId={currentVersion?.id ?? null}
+          content={selectedVersion?.content ?? ""}
+          versionId={selectedVersion?.id ?? null}
           comments={openSelectionComments}
           canComment={canReview}
         />
@@ -242,10 +244,10 @@ export default async function DocumentDetailPage({
           documentId={document.id}
           title={document.title}
           mode="preview"
-          selectedVersionId={selectedPrototypeVersion?.id ?? null}
-          selectedVersionSize={selectedPrototypeVersion?.size ?? null}
+          selectedVersionId={selectedVersion?.id ?? null}
+          selectedVersionSize={selectedVersion?.size ?? null}
           previewUrl={protoSrc}
-          previewHtml={selectedPrototypeVersion?.content ?? ""}
+          previewHtml={selectedVersion?.content ?? ""}
           comments={[]}
           defaultCommentPanelOpen={false}
           canSaveHtmlVersion={false}
@@ -267,10 +269,10 @@ export default async function DocumentDetailPage({
             documentId={document.id}
             title={document.title}
             mode="review"
-            selectedVersionId={selectedPrototypeVersion?.id ?? null}
-            selectedVersionSize={selectedPrototypeVersion?.size ?? null}
+            selectedVersionId={selectedVersion?.id ?? null}
+            selectedVersionSize={selectedVersion?.size ?? null}
             previewUrl={protoSrc}
-            previewHtml={selectedPrototypeVersion?.content ?? ""}
+            previewHtml={selectedVersion?.content ?? ""}
             comments={openPrototypeComments}
             canEditHtmlText={canModify}
             canSaveHtmlVersion={canModify && document.type === "html"}
@@ -318,10 +320,10 @@ export default async function DocumentDetailPage({
             documentId={document.id}
             title={document.title}
             mode="review"
-            selectedVersionId={selectedPrototypeVersion?.id ?? null}
-            selectedVersionSize={selectedPrototypeVersion?.size ?? null}
+            selectedVersionId={selectedVersion?.id ?? null}
+            selectedVersionSize={selectedVersion?.size ?? null}
             previewUrl={protoSrc}
-            previewHtml={selectedPrototypeVersion?.content ?? ""}
+            previewHtml={selectedVersion?.content ?? ""}
             comments={openPrototypeComments}
             defaultCommentPanelOpen={false}
             canEditHtmlText={canModify}

@@ -545,7 +545,7 @@ async function assertRolePermissionsAndReadTracking() {
           throw new Error(`Expected visitor solution page to omit ${blockedMarker}`);
         }
       }
-      if (!visitorSolutionHtml.includes(">查看<")) {
+      if (!visitorSolutionHtml.includes('aria-label="预览 PRD"')) {
         throw new Error("Expected visitor solution page to expose read-only PRD viewing");
       }
 
@@ -1008,7 +1008,7 @@ async function assertSolutionAssetStructure() {
         "预览",
         "新增版本",
         "mode=joint",
-        "mode=preview",
+        `/docs/${protoV2.body.document.id}?mode=review&amp;version=${protoV2Id}`,
         `version=${protoV2Id}`,
         `/api/documents/${prdV2.body.document.id}/versions/${prdV2Id}/download`,
         `/api/documents/${protoV2.body.document.id}/versions/${protoV2Id}/download`,
@@ -1025,6 +1025,16 @@ async function assertSolutionAssetStructure() {
         throw new Error(`Expected selected solution versions to return 200, got ${switchedResponse.status}`);
       }
       const switchedHtml = await switchedResponse.text();
+      const prdPreviewPath = `/docs/${prdV1.body.document.id}?mode=review&version=${prdV1Id}`;
+      if (!switchedHtml.includes(`href="${prdPreviewPath.replace("&", "&amp;")}"`)) {
+        throw new Error("Missing PRD preview link for the selected version");
+      }
+      const previewResponse = await fetch(baseUrl + prdPreviewPath, { headers: { Cookie: cookie } });
+      const previewHtml = await previewResponse.text();
+      if (!previewResponse.ok || !previewHtml.includes('评审预览') ||
+          !previewHtml.includes("PRD V1") || previewHtml.includes("PRD V2")) {
+        throw new Error("Expected review workspace for the selected PRD version");
+      }
       const menuStart = switchedHtml.indexOf('aria-label="评审模式"');
       const reviewMenu = switchedHtml.slice(menuStart, switchedHtml.indexOf("</nav>", menuStart));
       for (const item of [
@@ -2512,6 +2522,7 @@ async function assertPrototypeSandboxPage() {
         "打开",
         "全屏",
         'data-prototype-sandbox-mode="preview"',
+        'data-prototype-viewport="adaptive"',
         'data-prototype-comment-panel="hidden"',
       ]) {
         if (!html.includes(text)) {
@@ -2571,6 +2582,7 @@ async function assertPrototypeSandboxPage() {
         "通过 API 创建原型视觉标注",
         "data-review-scope-switcher",
         'data-prototype-sandbox-mode="review"',
+        'data-prototype-viewport="adaptive"',
       ]) {
         if (!reviewHtml.includes(text)) {
           throw new Error(`Expected prototype review page to include ${text}`);

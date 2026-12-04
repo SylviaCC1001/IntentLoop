@@ -62,7 +62,7 @@ export default function AppShell({
   ];
 
   return (
-    <div data-tenant-id={tenant.id} className="flex min-h-screen flex-col bg-background md:flex-row">
+    <div data-tenant-id={tenant.id} className="flex min-h-screen flex-col bg-background has-[[data-prototype-sandbox-mode=preview]]:h-dvh has-[[data-prototype-sandbox-mode=preview]]:min-h-0 md:flex-row">
       {/* 侧栏 */}
       <aside
         data-app-sidebar-collapsible="true"
@@ -176,7 +176,7 @@ export default function AppShell({
       </aside>
 
       {/* 主内容 */}
-      <main className="min-w-0 flex-1 overflow-x-clip">{children}</main>
+      <main className="min-h-0 min-w-0 flex-1 overflow-x-clip">{children}</main>
     </div>
   );
 }

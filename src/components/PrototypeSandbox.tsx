@@ -664,7 +664,7 @@ export default function PrototypeSandbox({
   return (
     <section
       data-prototype-sandbox-mode={mode}
-      className={`overflow-hidden rounded-lg border border-border bg-card ${inJointReview ? "lg:flex lg:h-full lg:min-h-0 lg:flex-col" : ""}`}
+      className={`overflow-hidden rounded-lg border border-border bg-card ${!reviewEnabled ? "flex min-h-0 flex-1 flex-col" : inJointReview ? "lg:flex lg:h-full lg:min-h-0 lg:flex-col" : ""}`}
     >
       <div className="flex shrink-0 flex-col gap-3 border-b border-border px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 items-center gap-3">
@@ -902,8 +902,8 @@ export default function PrototypeSandbox({
         data-prototype-comment-panel={
           reviewEnabled ? (commentPanelOpen ? "open" : "collapsed") : "hidden"
         }
-        data-prototype-viewport={`${PROTOTYPE_VIEWPORT.width}x${PROTOTYPE_VIEWPORT.height}`}
-        className={`grid min-h-[760px] ${jointViewportClass} ${
+        data-prototype-viewport={inJointReview ? `${PROTOTYPE_VIEWPORT.width}x${PROTOTYPE_VIEWPORT.height}` : "adaptive"}
+        className={`grid ${inJointReview ? `min-h-[760px] ${jointViewportClass}` : reviewEnabled ? "grid-rows-[65dvh_auto] xl:h-[max(22rem,calc(100dvh-9rem))] xl:grid-rows-[minmax(0,1fr)]" : "min-h-0 flex-1 grid-rows-[minmax(0,1fr)]"} ${
           reviewEnabled
             ? commentPanelOpen
               ? "xl:grid-cols-[minmax(0,1fr)_320px]"
@@ -911,15 +911,12 @@ export default function PrototypeSandbox({
             : "grid-cols-1"
         }`}
       >
-        <div className={`min-w-0 bg-slate-100 p-4 ${inJointReview ? "lg:flex lg:min-h-0 lg:flex-col" : ""}`}>
-          <div className={`overflow-auto ${inJointReview ? "lg:min-h-0 lg:flex-1" : ""}`}>
+        <div className={`min-w-0 ${inJointReview ? "bg-slate-100 p-4 lg:flex lg:min-h-0 lg:flex-col" : "min-h-0"}`}>
+          <div className={inJointReview ? "overflow-auto lg:min-h-0 lg:flex-1" : "h-full"}>
             <div
               ref={frameWrapRef}
-              className="relative bg-white shadow-sm ring-1 ring-border"
-              style={{
-                width: PROTOTYPE_VIEWPORT.width,
-                height: PROTOTYPE_VIEWPORT.height,
-              }}
+              className={inJointReview ? "relative bg-white shadow-sm ring-1 ring-border" : "relative h-full w-full"}
+              style={inJointReview ? PROTOTYPE_VIEWPORT : undefined}
             >
               <iframe
                 key={`${selectedVersionId ?? "empty"}-${refreshKey}`}
@@ -930,7 +927,7 @@ export default function PrototypeSandbox({
                 onLoad={handleFrameLoad}
                 src={previewUrl || undefined}
                 srcDoc={previewUrl ? undefined : injectStorageCompatibility(previewHtml || "暂无原型内容")}
-                className="h-full w-full bg-white"
+                className="block h-full w-full border-0 bg-white"
               />
 
           {reviewEnabled && reviewLayerVisible && visibleMarkers.map(({ marker, comment }, index) => {
@@ -981,7 +978,7 @@ export default function PrototypeSandbox({
         </div>
 
         {reviewEnabled && (
-        <aside className={`flex min-h-0 flex-col border-t border-border bg-muted/20 xl:border-l xl:border-t-0 ${inJointReview ? "lg:overflow-y-auto" : ""}`}>
+        <aside className={`flex min-h-0 flex-col border-t border-border bg-muted/20 xl:border-l xl:border-t-0 ${inJointReview ? "lg:overflow-y-auto" : "xl:overflow-y-auto"}`}>
           {!commentPanelOpen ? (
             <div className="flex h-full items-start justify-center bg-card p-2">
               <button

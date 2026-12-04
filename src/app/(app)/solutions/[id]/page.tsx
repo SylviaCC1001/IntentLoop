@@ -481,6 +481,15 @@ function AssetPreviewCard({
           <h2 className="truncate text-sm font-semibold">{label}</h2>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {kind === "md" && document && (
+            <Link
+              href={`/docs/${document.id}?mode=review${current ? `&version=${current.id}` : ""}`}
+              aria-label="预览 PRD"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium hover:bg-muted"
+            >
+              <Eye size={14} />预览
+            </Link>
+          )}
           {primaryHref && primaryLabel && (
             <Link href={primaryHref} className="rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-foreground hover:underline">
               {primaryLabel}
@@ -898,8 +907,8 @@ export default async function SolutionDetailPage({
                   />
                 ) : null
               }
-              primaryHref={prd ? `/docs/${prd.id}?mode=${canModify ? "edit" : "review"}` : undefined}
-              primaryLabel={canModify ? "编辑" : canReview ? "评审" : "查看"}
+              primaryHref={prd && canModify ? `/docs/${prd.id}?mode=edit` : undefined}
+              primaryLabel="编辑"
               exportHref={
                 canDownload && prd && selectedPrdVersion
                   ? `/api/documents/${prd.id}/versions/${selectedPrdVersion.id}/download`
@@ -932,7 +941,7 @@ export default async function SolutionDetailPage({
               }
               primaryHref={
                 prototype
-                  ? prototypeModeHref(prototype.id, "preview", selectedPrototypeVersion?.id)
+                  ? prototypeModeHref(prototype.id, "review", selectedPrototypeVersion?.id)
                   : undefined
               }
               primaryLabel="预览"
