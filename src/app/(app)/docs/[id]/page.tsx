@@ -166,8 +166,8 @@ export default async function DocumentDetailPage({
     (document.type === "md" || isPrototypeDocument);
 
   return (
-    <div className="min-w-0 space-y-3 px-3 pb-4 pt-2 sm:px-4">
-      <header data-document-toolbar="compact" className="relative flex min-w-0 items-center gap-1.5 border-b border-border pb-2 sm:gap-2">
+    <div className={`min-w-0 px-3 pb-4 pt-2 sm:px-4 ${mode === "joint" ? "flex flex-col gap-3 lg:h-dvh" : "space-y-3"}`}>
+      <header data-document-toolbar="compact" className="relative flex min-w-0 shrink-0 items-center gap-1.5 border-b border-border pb-2 sm:gap-2">
         <Link
           href={`/solutions/${document.projectId}`}
           aria-label={backLabel}
@@ -314,6 +314,7 @@ export default async function DocumentDetailPage({
           )}
         >
           <PrototypeSandbox
+            inJointReview
             documentId={document.id}
             title={document.title}
             mode="review"

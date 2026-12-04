@@ -38,6 +38,8 @@ export default function MarkdownReviewWorkspace({
     useState<CommentAnchor | null>(null);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const joint = jointTitle !== undefined;
+  const paneClass = `min-w-0 rounded-lg border border-border bg-card ${joint ? "flex h-[min(760px,85dvh)] flex-col lg:h-full lg:min-h-0" : ""}`;
+  const articleClass = joint ? "min-h-0 flex-1 overflow-auto px-4 py-3" : "mx-auto min-h-[680px] max-w-4xl px-4 py-5 sm:px-7 lg:px-9";
   const [panelOpen, setPanelOpen] = useState(!joint);
   const [sheetOpen, setSheetOpen] = useState(false);
   const desktop = useSyncExternalStore(subscribeToLayout, () => window.matchMedia(desktopQuery).matches, () => true);
@@ -79,13 +81,13 @@ export default function MarkdownReviewWorkspace({
     return (
       <section
         data-markdown-readonly-preview="true"
-        className="min-w-0 rounded-lg border border-border bg-card"
+        className={paneClass}
       >
-        <div className="border-b border-border px-4 py-3">
+        <div className="shrink-0 border-b border-border px-4 py-3">
           <h2 className="text-sm font-medium">{joint ? "PRD 对照" : "文档预览"}</h2>
           <p className="text-xs text-muted-foreground">只读渲染视图</p>
         </div>
-        <article className="mx-auto min-h-[680px] max-w-4xl px-4 py-5 sm:px-7 lg:px-9">
+        <article data-prd-scroll-area={joint ? "joint" : undefined} className={articleClass}>
           <MarkdownPreview content={content} />
         </article>
       </section>
@@ -122,7 +124,7 @@ export default function MarkdownReviewWorkspace({
   );
 
   const documentPane = (
-    <section className={`min-w-0 rounded-lg border border-border bg-card ${joint ? "flex h-[min(760px,85dvh)] min-h-96 flex-col" : ""}`}>
+    <section className={paneClass}>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-sm font-medium">{joint ? "PRD 对照" : "评审预览"}</h2>
@@ -139,7 +141,7 @@ export default function MarkdownReviewWorkspace({
       </div>
       <article
         data-prd-scroll-area={joint ? "joint" : undefined}
-        className={joint ? "min-h-0 flex-1 overflow-auto px-4 py-3" : "mx-auto min-h-[680px] max-w-4xl px-4 py-5 sm:px-7 lg:px-9"}
+        className={articleClass}
       >
         <MarkdownPreview
           content={content}

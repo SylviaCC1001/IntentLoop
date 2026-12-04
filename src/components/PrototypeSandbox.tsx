@@ -132,6 +132,7 @@ type PrototypeSandboxProps = {
   documentId: string;
   title: string;
   mode?: "preview" | "review";
+  inJointReview?: boolean;
   selectedVersionId: string | null;
   selectedVersionSize: number | null;
   previewUrl: string;
@@ -191,6 +192,7 @@ export default function PrototypeSandbox({
   documentId,
   title,
   mode = "review",
+  inJointReview = false,
   selectedVersionId,
   selectedVersionSize,
   previewUrl,
@@ -652,12 +654,19 @@ export default function PrototypeSandbox({
   const draftRect = draftTarget?.rect ?? null;
   const hoverRect = annotating && !draftTarget ? hoverTarget?.rect ?? null : null;
 
+  const jointViewportClass = inJointReview
+    ? [
+        "lg:min-h-0 lg:flex-1 xl:grid-rows-[minmax(0,1fr)]",
+        commentPanelOpen ? "lg:grid-rows-[minmax(0,1fr)_45%]" : "lg:grid-rows-[minmax(0,1fr)_auto]",
+      ].join(" ")
+    : "";
+
   return (
     <section
       data-prototype-sandbox-mode={mode}
-      className="overflow-hidden rounded-lg border border-border bg-card"
+      className={`overflow-hidden rounded-lg border border-border bg-card ${inJointReview ? "lg:flex lg:h-full lg:min-h-0 lg:flex-col" : ""}`}
     >
-      <div className="flex flex-col gap-3 border-b border-border px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <h2 className="shrink-0 text-sm font-semibold">
             {reviewEnabled ? "原型评审" : "原型预览"}
@@ -884,7 +893,7 @@ export default function PrototypeSandbox({
       </div>
 
       {editError && (
-        <div className="border-b border-border bg-red-50 px-4 py-2 text-sm text-red-600 dark:bg-red-950/30">
+        <div className="shrink-0 border-b border-border bg-red-50 px-4 py-2 text-sm text-red-600 dark:bg-red-950/30">
           {editError}
         </div>
       )}
@@ -894,7 +903,7 @@ export default function PrototypeSandbox({
           reviewEnabled ? (commentPanelOpen ? "open" : "collapsed") : "hidden"
         }
         data-prototype-viewport={`${PROTOTYPE_VIEWPORT.width}x${PROTOTYPE_VIEWPORT.height}`}
-        className={`grid min-h-[760px] ${
+        className={`grid min-h-[760px] ${jointViewportClass} ${
           reviewEnabled
             ? commentPanelOpen
               ? "xl:grid-cols-[minmax(0,1fr)_320px]"
@@ -902,8 +911,8 @@ export default function PrototypeSandbox({
             : "grid-cols-1"
         }`}
       >
-        <div className="min-w-0 bg-slate-100 p-4">
-          <div className="overflow-auto">
+        <div className={`min-w-0 bg-slate-100 p-4 ${inJointReview ? "lg:flex lg:min-h-0 lg:flex-col" : ""}`}>
+          <div className={`overflow-auto ${inJointReview ? "lg:min-h-0 lg:flex-1" : ""}`}>
             <div
               ref={frameWrapRef}
               className="relative bg-white shadow-sm ring-1 ring-border"
@@ -972,7 +981,7 @@ export default function PrototypeSandbox({
         </div>
 
         {reviewEnabled && (
-        <aside className="flex min-h-0 flex-col border-t border-border bg-muted/20 xl:border-l xl:border-t-0">
+        <aside className={`flex min-h-0 flex-col border-t border-border bg-muted/20 xl:border-l xl:border-t-0 ${inJointReview ? "lg:overflow-y-auto" : ""}`}>
           {!commentPanelOpen ? (
             <div className="flex h-full items-start justify-center bg-card p-2">
               <button

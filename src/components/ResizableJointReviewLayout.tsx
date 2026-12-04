@@ -89,12 +89,12 @@ export default function ResizableJointReviewLayout({
     <div
       data-joint-review-resizable="true"
       data-joint-prd-width={prdWidth}
-      className="grid items-start gap-y-3 lg:grid-cols-[var(--prd-width)_12px_minmax(0,1fr)]"
+      className="grid min-w-0 gap-y-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[var(--prd-width)_12px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
       style={{ "--prd-width": `${prdWidth}px` } as CSSProperties}
     >
-      <aside className="min-w-0">
+      <aside className="min-h-0 min-w-0">
         {prd ?? (
-          <section className="rounded-lg border border-border bg-card p-4">
+          <section className="rounded-lg border border-border bg-card p-4 lg:h-full">
             <h2 className="text-sm font-medium">PRD 对照</h2>
             <p className="mt-2 text-sm text-muted-foreground">当前需求方案下还没有 PRD 文档。</p>
           </section>
@@ -115,12 +115,12 @@ export default function ResizableJointReviewLayout({
         onPointerCancel={endDrag}
         onDoubleClick={resetWidth}
         onKeyDown={handleSeparatorKeyDown}
-        className="group hidden h-[min(760px,85dvh)] min-h-96 lg:flex cursor-col-resize items-stretch justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="group hidden cursor-col-resize touch-none items-stretch justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary lg:flex"
       >
         <span className="my-2 w-px rounded-full bg-border group-hover:bg-primary group-focus-visible:bg-primary" />
       </button>
 
-      <div className="min-w-0 lg:pl-3">{children}</div>
+      <div className="min-h-0 min-w-0 lg:pl-3">{children}</div>
     </div>
   );
 }
