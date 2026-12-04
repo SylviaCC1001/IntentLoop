@@ -26,6 +26,7 @@ const anchorSchema: z.ZodType<CommentAnchor> = z.union([
     preview: z.string(),
     kind: z.enum(["selection", "prototype-rect", "prototype-element"]).optional(),
     blockId: z.string().optional(),
+    endBlockId: z.string().optional(),
     selectedText: z.string().optional(),
     startOffset: z.number().int().nonnegative().optional(),
     endOffset: z.number().int().nonnegative().optional(),

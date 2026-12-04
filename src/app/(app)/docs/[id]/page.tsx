@@ -103,31 +103,6 @@ function ReviewScopeNav({
   );
 }
 
-function textHash(value: string) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-  return hash.toString(16);
-}
-
-function lineAnchors(content: string) {
-  return content
-    .split(/\r?\n/)
-    .map((line, index) => ({
-      lineNumber: index + 1,
-      text: line.trim(),
-    }))
-    .filter((line) => line.text.length > 0)
-    .slice(0, 200)
-    .map((line) => ({
-      lineNumber: line.lineNumber,
-      blockId: `line-${line.lineNumber}`,
-      textHash: textHash(line.text),
-      preview: line.text.slice(0, 80),
-    }));
-}
-
 export default async function DocumentDetailPage({
   params,
   searchParams,
@@ -356,7 +331,6 @@ export default async function DocumentDetailPage({
           content={content}
           versionId={currentVersion?.id ?? null}
           comments={openSelectionComments}
-          lineAnchors={lineAnchors(content)}
           canComment={canReview}
         />
       )}

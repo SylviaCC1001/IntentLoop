@@ -194,6 +194,7 @@ export type CommentAnchor =
       preview: string;
       kind?: "selection" | "prototype-rect" | "prototype-element";
       blockId?: string;
+      endBlockId?: string; // 跨段选区的结束块，endOffset 相对于此块
       selectedText?: string;
       startOffset?: number;
       endOffset?: number;

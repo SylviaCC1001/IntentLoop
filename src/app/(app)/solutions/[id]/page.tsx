@@ -9,6 +9,7 @@ import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import {
   ArrowLeft,
+  ChevronDown,
   Download,
   Eye,
   FileArchive,
@@ -16,6 +17,7 @@ import {
   FileText,
   FileUp,
   MessageSquareText,
+  Paperclip,
   UploadCloud,
   UsersRound,
 } from "lucide-react";
@@ -182,10 +184,7 @@ function uploadButtonClass() {
   return "inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted";
 }
 
-function textButtonClass(primary = false) {
-  if (primary) {
-    return "rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-90";
-  }
+function textButtonClass() {
   return "rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted";
 }
 
@@ -400,7 +399,7 @@ function RenderedPreview({
       <div className="flex min-h-0 flex-1 items-center justify-center border-y border-dashed border-border bg-muted/30 text-sm text-muted-foreground">
         <div className="flex items-center gap-2">
           <UploadCloud className="h-4 w-4" />
-          上传后显示最新页面切图
+          {kind === "md" ? "尚未上传 PRD" : "尚未上传交互原型"}
         </div>
       </div>
     );
@@ -412,12 +411,6 @@ function RenderedPreview({
         data-solution-render-preview="html"
         className="flex min-h-0 flex-1 flex-col overflow-hidden border-y border-border bg-slate-950"
       >
-        <div className="flex h-7 shrink-0 items-center gap-1 border-b border-white/10 bg-slate-900 px-3">
-          <span className="h-2 w-2 rounded-full bg-red-400" />
-          <span className="h-2 w-2 rounded-full bg-amber-300" />
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span className="ml-2 h-2 flex-1 rounded-full bg-white/10" />
-        </div>
         {prototypePreviewSrc ? (
           <div
             data-solution-prototype-viewport="adaptive"
@@ -459,7 +452,7 @@ function RenderedPreview({
     <div
       data-solution-render-preview="md"
       data-solution-markdown-scroll="true"
-      className="min-h-0 flex-1 overflow-y-auto border-y border-border bg-background px-5 py-4"
+      className="min-h-0 flex-1 overflow-auto border-y border-border bg-card px-5 py-4"
     >
       <article className="prose-prd mx-auto max-w-3xl text-sm text-foreground [&>:first-child]:mt-0">
         <ReactMarkdown
@@ -510,11 +503,11 @@ function AssetPreviewCard({
   return (
     <section
       data-solution-asset-card={kind}
-      className="flex h-[556px] flex-col overflow-hidden rounded-md border border-border bg-card"
+      className="flex h-[min(68dvh,36rem)] min-h-72 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card lg:h-auto"
     >
       <div
         data-solution-asset-header={kind}
-        className="flex h-12 shrink-0 items-center justify-between gap-3 px-3"
+        className="flex min-h-11 shrink-0 items-center justify-between gap-2 px-3 py-1.5"
       >
         <div className="flex min-w-0 items-center gap-2">
           <div className="shrink-0 text-muted-foreground">
@@ -524,7 +517,7 @@ function AssetPreviewCard({
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
           {primaryHref && primaryLabel && (
-            <Link href={primaryHref} className={textButtonClass(true)}>
+            <Link href={primaryHref} className="rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-foreground hover:underline">
               {primaryLabel}
             </Link>
           )}
@@ -541,9 +534,9 @@ function AssetPreviewCard({
       />
       <div
         data-solution-asset-footer={kind}
-        className="flex h-12 shrink-0 flex-wrap items-center justify-between gap-3 px-3"
+        className="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1"
       >
-        <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{current ? formatSize(current.size) : "暂无文件"}</span>
           {document && <span>更新于 {formatDate(document.updatedAt)}</span>}
         </div>
@@ -572,7 +565,7 @@ function AssetPreviewCard({
               }))}
               currentVersionId={document.currentVersionId}
               selectedVersionId={current?.id ?? null}
-              className="h-8"
+              className="h-7 gap-1.5 rounded-md border-transparent bg-transparent px-1.5 text-muted-foreground shadow-none hover:bg-muted"
             />
             {(canModify || exportHref) && (
               <DocumentActions
@@ -738,7 +731,7 @@ function AppendixSection({
           })
         ) : (
           <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-            还没有附录说明。上传补充材料后会在这里聚合展示。
+            暂无附录
           </div>
         )}
       </div>
@@ -826,10 +819,10 @@ export default async function SolutionDetailPage({
   });
 
   return (
-    <div data-solution-detail-layout="workspace" className="p-5">
-      <header data-solution-detail-header="compact" className="pb-1">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="w-full min-w-0 md:w-auto md:flex-1">
+    <div data-solution-detail-layout="workspace" className="flex min-w-0 flex-col px-3 py-3 sm:px-4 lg:h-dvh lg:min-h-[28rem] lg:py-4">
+      <header data-solution-detail-header="compact" className="relative pb-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 max-w-full sm:flex-1">
             <div className="flex min-w-0 items-center gap-2">
               <Link
                 href="/projects"
@@ -839,21 +832,26 @@ export default async function SolutionDetailPage({
               >
                 <ArrowLeft size={17} />
               </Link>
-              <h1 className="min-w-0 flex-1 truncate text-2xl font-semibold md:flex-none">
+              <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
                 {solution.name}
               </h1>
               <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
                 更新于 {formatDate(solution.updatedAt)}
               </span>
+              {solution.description && (
+                <details className="group shrink-0 sm:relative">
+                  <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1 py-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    方案说明 <ChevronDown size={12} className="group-open:rotate-180" />
+                  </summary>
+                  <div className="absolute left-0 z-30 mt-2 max-h-64 w-full overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-popover p-3 text-sm shadow-lg sm:w-80">
+                    {solution.description}
+                  </div>
+                </details>
+              )}
             </div>
-            {solution.description && (
-              <p className="mt-2 line-clamp-1 max-w-3xl pl-10 text-sm leading-5 text-muted-foreground">
-                {solution.description}
-              </p>
-            )}
           </div>
 
-          <div className="flex w-full shrink-0 flex-wrap items-center justify-start gap-2 md:w-auto md:justify-end">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <ReadStatusSummary summaries={readSummaries} />
             {canReview && <ReviewEntryButton href={reviewEntryHref} />}
             {canDownload && (
@@ -884,7 +882,7 @@ export default async function SolutionDetailPage({
         </div>
       </header>
 
-      <Tabs defaultValue="assets" className="mt-2">
+      <Tabs defaultValue="assets" className="mt-1 flex min-h-0 flex-1 flex-col">
         <TabsList
           data-solution-detail-tabs="true"
           className="h-auto w-full justify-start gap-5 rounded-none border-b border-border bg-transparent p-0"
@@ -907,10 +905,17 @@ export default async function SolutionDetailPage({
           >
             活动
           </TabsTrigger>
+          <TabsTrigger
+            value="appendices"
+            className="ml-auto gap-1.5 rounded-none border-b-2 border-transparent px-0 py-2.5 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+          >
+            <Paperclip size={14} />附录
+            <span className="text-xs tabular-nums">{appendices.length}</span>
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="assets" className="mt-3 space-y-3">
-          <section data-solution-asset-rail="primary" className="grid gap-3 xl:grid-cols-2">
+        <TabsContent value="assets" forceMount className="mt-3 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+          <section data-solution-asset-rail="primary" className="grid flex-1 gap-3 lg:h-0 lg:min-h-80 lg:grid-cols-2 lg:auto-rows-[minmax(0,1fr)]">
             <AssetPreviewCard
               kind="md"
               label="PRD"
@@ -979,7 +984,9 @@ export default async function SolutionDetailPage({
               canModify={canModify}
             />
           </section>
+        </TabsContent>
 
+        <TabsContent value="appendices" forceMount className="mt-3 data-[state=inactive]:hidden">
           <AppendixSection
             solutionId={solution.id}
             appendices={appendices}

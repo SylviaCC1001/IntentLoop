@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChevronsUpDown,
   FolderKanban,
   LogOut,
   PanelLeftClose,
@@ -32,6 +33,17 @@ export default function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  const accountRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function dismissAccount(event: PointerEvent) {
+      const account = accountRef.current;
+      if (account?.open && !account.contains(event.target as Node)) account.open = false;
+    }
+    document.addEventListener("pointerdown", dismissAccount);
+    return () => document.removeEventListener("pointerdown", dismissAccount);
+  }, []);
+
   const normalizedRole = normalizeUserRole(user.role);
   const roleLabel = roleLabels[normalizedRole];
 
@@ -55,12 +67,12 @@ export default function AppShell({
       <aside
         data-app-sidebar-collapsible="true"
         data-app-sidebar-state={collapsed ? "collapsed" : "expanded"}
-        className={`flex w-full shrink-0 flex-col border-b border-border bg-white/90 shadow-sm backdrop-blur transition-[width] duration-200 md:min-h-screen md:border-b-0 md:border-r ${
-          collapsed ? "md:w-16" : "md:w-56"
+        className={`relative z-30 grid w-full shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-border bg-card md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:items-stretch md:self-start md:border-b-0 md:border-r ${
+          collapsed ? "md:w-14" : "md:w-48"
         }`}
       >
-        <div className="border-b border-border p-3">
-          <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 px-3 py-2.5 md:border-b md:border-border md:py-3">
+          <div className={`flex items-center justify-between gap-1 ${collapsed ? "md:flex-col" : ""}`}>
             <Link
               href="/projects"
               className={`flex min-w-0 items-center gap-2 ${
@@ -89,14 +101,17 @@ export default function AppShell({
           </div>
         </div>
 
-        <nav className="flex flex-none gap-1 overflow-x-auto p-2 md:block md:flex-1">
+        <nav aria-label="主导航" className="col-span-2 row-start-2 flex gap-1 overflow-auto border-t border-border px-2 py-1 md:block md:flex-1 md:border-t-0 md:py-3">
           {navItems.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + "/");
+            const active = pathname === item.href || pathname.startsWith(item.href + "/") ||
+              (item.href === "/projects" && (pathname.startsWith("/solutions/") || pathname.startsWith("/docs/")));
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
+                aria-label={item.label}
                 title={item.label}
                 className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm md:mb-1 md:flex-none ${
                   collapsed ? "md:justify-center md:px-2" : "md:justify-start"
@@ -115,43 +130,53 @@ export default function AppShell({
           })}
         </nav>
 
-        <div className="hidden border-t border-border p-3 md:block">
-          <div
-            className={`mb-2 flex items-center gap-2 ${
-              collapsed ? "justify-center" : ""
-            }`}
+        <div className="col-start-2 row-start-1 px-2 md:border-t md:border-border md:py-2">
+          <details
+            ref={accountRef}
+            className="relative"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && event.currentTarget.open) {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}
           >
-            <div
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-medium text-white"
-              style={{ background: user.avatarColor }}
+            <summary
+              aria-label={`账户菜单，${user.displayName}，${roleLabel}`}
               title={`${user.displayName} · ${roleLabel}`}
+              className={`flex cursor-pointer list-none items-center gap-2 rounded-lg p-1 text-left hover:bg-muted [&::-webkit-details-marker]:hidden ${collapsed ? "md:justify-center" : ""}`}
             >
-              {user.displayName.slice(0, 1).toUpperCase()}
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-medium text-white"
+                style={{ background: user.avatarColor }}
+              >
+                {user.displayName.slice(0, 1).toUpperCase()}
+              </span>
+              <span className={`hidden min-w-0 flex-1 ${collapsed ? "" : "md:block"}`}>
+                <span className="block truncate text-sm font-medium">{user.displayName}</span>
+                <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
+              </span>
+              <ChevronsUpDown size={14} className={`hidden text-muted-foreground ${collapsed ? "" : "md:block"}`} />
+            </summary>
+            <div className="absolute right-0 top-full z-40 mt-1 w-44 rounded-lg border border-border bg-popover p-1 shadow-lg md:bottom-full md:left-0 md:top-auto md:mb-2">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
+              >
+                <LogOut size={14} />
+                登出 / 切换空间
+              </button>
             </div>
-            <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
-              <div className="text-sm font-medium truncate">
-                {user.displayName}
-              </div>
-              <div className="text-xs text-muted-foreground truncate">
-                {roleLabel}
-              </div>
-            </div>
-          </div>
-          <button
-            onClick={handleLogout}
-            className={`flex w-full items-center justify-center rounded-md py-1.5 text-sm text-muted-foreground hover:bg-muted ${
-              collapsed ? "px-2" : "gap-2 px-3"
-            }`}
-            title="登出"
-          >
-            <LogOut size={14} />
-            <span className={collapsed ? "md:hidden" : ""}>登出 / 切换空间</span>
-          </button>
+          </details>
         </div>
       </aside>
 
       {/* 主内容 */}
-      <main className="min-w-0 flex-1 overflow-auto">{children}</main>
+      <main className="min-w-0 flex-1 overflow-x-clip">{children}</main>
     </div>
   );
 }

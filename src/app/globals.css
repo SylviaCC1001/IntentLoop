@@ -152,3 +152,10 @@ select {
   max-width: 100%;
   height: auto;
 }
+
+.prose-prd mark[data-selection-comment-mark] {
+  @apply cursor-pointer rounded-sm bg-amber-200/80 text-slate-950;
+}
+.prose-prd h4, .prose-prd h5, .prose-prd h6 {
+  @apply mb-2 mt-4 font-semibold;
+}

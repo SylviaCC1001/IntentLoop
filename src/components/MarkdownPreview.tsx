@@ -1,16 +1,7 @@
 "use client";
 
-import {
-  cloneElement,
-  ElementType,
-  isValidElement,
-  ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { markdownCommentAnchors } from "@/lib/comments/markdown";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -21,40 +12,14 @@ import type {
   ReviewComment,
 } from "@/components/ReviewCommentsPanel";
 
-export type PreviewCommentAnchor = {
-  lineNumber: number;
-  blockId: string;
-  textHash: string;
-  preview: string;
-};
-
 type MarkdownPreviewProps = {
   content: string;
-  commentAnchors?: PreviewCommentAnchor[];
   selectionComments?: ReviewComment[];
   onSelectCommentAnchor?: (anchor: CommentAnchor, commentId?: string) => void;
 };
 
 type MermaidDiagramProps = {
   chart: string;
-};
-
-type MarkdownNode = {
-  position?: {
-    start?: {
-      line?: number;
-    };
-  };
-};
-
-type AnnotatedBlockProps = {
-  as: ElementType;
-  node?: unknown;
-  children: ReactNode;
-  anchors: PreviewCommentAnchor[];
-  selectionComments: ReviewComment[];
-  onSelectCommentAnchor?: (anchor: CommentAnchor, commentId?: string) => void;
-  className?: string;
 };
 
 type SelectionDraft = {
@@ -120,16 +85,6 @@ function MermaidDiagram({ chart }: MermaidDiagramProps) {
   );
 }
 
-function getNodeLine(node: unknown) {
-  return (node as MarkdownNode | undefined)?.position?.start?.line ?? null;
-}
-
-function findAnchor(node: unknown, anchors: PreviewCommentAnchor[]) {
-  const line = getNodeLine(node);
-  if (!line) return null;
-  return anchors.find((anchor) => anchor.lineNumber === line) ?? null;
-}
-
 function textHash(value: string) {
   let hash = 0;
   for (let index = 0; index < value.length; index += 1) {
@@ -149,436 +104,125 @@ function closestCommentBlock(node: Node | null, root: HTMLElement) {
   return block && root.contains(block) ? block : null;
 }
 
-function AnnotatedBlock({
-  as,
-  node,
-  children,
-  anchors,
-  selectionComments,
-  onSelectCommentAnchor,
-  className,
-  ...rest
-}: AnnotatedBlockProps) {
-  const anchor = findAnchor(node, anchors);
-  const Tag = as;
-
-  if (!anchor) {
-    return (
-      <Tag className={className} {...rest}>
-        {children}
-      </Tag>
-    );
-  }
-
-  const blockComments = selectionComments.filter(
-    (comment) =>
-      comment.anchorData.type === "element" &&
-      comment.anchorData.kind === "selection" &&
-      comment.anchorData.blockId === anchor.blockId
-  );
-
-  return (
-    <div
-      data-comment-anchor={anchor.blockId}
-      className="relative"
-    >
-      <Tag className={className} {...rest}>
-        {renderHighlightedChildren(
-          children,
-          blockComments,
-          onSelectCommentAnchor
-        )}
-      </Tag>
-    </div>
-  );
+function offsetInBlock(block: HTMLElement, container: Node, offset: number) {
+  const range = document.createRange();
+  range.selectNodeContents(block);
+  range.setEnd(container, offset);
+  return range.toString().length;
 }
 
-function renderHighlightedChildren(
-  children: ReactNode,
-  comments: ReviewComment[],
-  onSelectCommentAnchor?: (anchor: CommentAnchor, commentId?: string) => void
-) {
-  if (comments.length === 0) return children;
+function readSelection(root: HTMLElement): SelectionDraft | null {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  const start = closestCommentBlock(range.startContainer, root);
+  const end = closestCommentBlock(range.endContainer, root);
+  const blockId = start?.dataset.commentAnchor;
+  const endBlockId = end?.dataset.commentAnchor;
+  if (!start || !end || !blockId || !endBlockId) return null;
 
-  const cursor = { current: 0 };
-  return highlightNode(children, comments, cursor, onSelectCommentAnchor);
+  const selectedText = selection.toString();
+  const preview = selectedText.replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!preview) return null;
+
+  // Place the action at the visible end of the selection, including reverse drags.
+  const edge = range.cloneRange();
+  const backward = selection.focusNode === range.startContainer && selection.focusOffset === range.startOffset;
+  edge.collapse(backward);
+  const rect = edge.getClientRects()[0] ?? range.getBoundingClientRect();
+  const rootRect = root.getBoundingClientRect();
+  const center = Math.min(window.innerWidth - 48, Math.max(48, rect.left));
+  const top = Math.max(4, Math.min(window.innerHeight - 38, rect.top >= 42 ? rect.top - 38 : rect.bottom + 4));
+  return {
+    anchor: {
+      type: "element",
+      kind: "selection",
+      selector: selectorForBlock(blockId),
+      blockId,
+      ...(start !== end && { endBlockId }),
+      textHash: textHash(start.textContent || ""),
+      selectedText,
+      startOffset: offsetInBlock(start, range.startContainer, range.startOffset),
+      endOffset: offsetInBlock(end, range.endContainer, range.endOffset),
+      preview,
+    },
+    top: top - rootRect.top,
+    left: center - rootRect.left,
+  };
 }
 
-function highlightNode(
-  node: ReactNode,
-  comments: ReviewComment[],
-  cursor: { current: number },
-  onSelectCommentAnchor?: (anchor: CommentAnchor, commentId?: string) => void
-): ReactNode {
-  if (typeof node === "string" || typeof node === "number") {
-    return highlightText(String(node), comments, cursor, onSelectCommentAnchor);
-  }
-
-  if (Array.isArray(node)) {
-    return node.map((child, index) => (
-      <span key={index}>
-        {highlightNode(child, comments, cursor, onSelectCommentAnchor)}
-      </span>
-    ));
-  }
-
-  if (isValidElement<{ children?: ReactNode }>(node)) {
-    return cloneElement(node, {
-      children: highlightNode(
-        node.props.children,
-        comments,
-        cursor,
-        onSelectCommentAnchor
-      ),
-    });
-  }
-
-  return node;
-}
-
-function highlightText(
-  text: string,
-  comments: ReviewComment[],
-  cursor: { current: number },
-  onSelectCommentAnchor?: (anchor: CommentAnchor, commentId?: string) => void
-) {
-  const start = cursor.current;
-  const end = start + text.length;
-  cursor.current = end;
-
-  const matches = comments
-    .filter((comment) => {
-      const anchor = comment.anchorData;
-      return (
-        anchor.type === "element" &&
-        anchor.startOffset !== undefined &&
-        anchor.endOffset !== undefined &&
-        anchor.startOffset < end &&
-        anchor.endOffset > start
-      );
-    })
-    .sort((a, b) => {
-      const aStart =
-        a.anchorData.type === "element" ? a.anchorData.startOffset ?? 0 : 0;
-      const bStart =
-        b.anchorData.type === "element" ? b.anchorData.startOffset ?? 0 : 0;
-      return aStart - bStart;
-    });
-
-  if (matches.length === 0) return text;
-
-  const parts: ReactNode[] = [];
-  let localCursor = 0;
-  for (const comment of matches) {
-    const anchor = comment.anchorData;
-    if (anchor.type !== "element") continue;
-    const localStart = Math.max((anchor.startOffset ?? start) - start, 0);
-    const localEnd = Math.min((anchor.endOffset ?? end) - start, text.length);
-    if (localEnd <= localStart || localStart < localCursor) continue;
-
-    if (localStart > localCursor) {
-      parts.push(text.slice(localCursor, localStart));
+const markdownComponents: Components = {
+  table({ children, node: _node, ...rest }) {
+    void _node;
+    return <div className="overflow-x-auto"><table {...rest}>{children}</table></div>;
+  },
+  code({ children, className, node: _node, ...rest }) {
+    void _node;
+    if (className?.split(" ").includes("language-mermaid")) {
+      return <MermaidDiagram chart={String(children).replace(/\n$/, "")} />;
     }
-    parts.push(
-      <mark
-        key={comment.id}
-        data-selection-comment-mark="true"
-        data-comment-id={comment.id}
-        onClick={() => onSelectCommentAnchor?.(comment.anchorData, comment.id)}
-        className={
-          comment.status === "resolved"
-            ? "cursor-pointer rounded bg-muted px-0.5 text-muted-foreground"
-            : "cursor-pointer rounded bg-amber-200/80 px-0.5 text-foreground"
-        }
-      >
-        {text.slice(localStart, localEnd)}
-      </mark>
-    );
-    localCursor = localEnd;
-  }
-
-  if (localCursor < text.length) {
-    parts.push(text.slice(localCursor));
-  }
-
-  return parts;
-}
+    return <code className={className} {...rest}>{children}</code>;
+  },
+};
+const noComments: ReviewComment[] = [];
 
 export default function MarkdownPreview({
   content,
-  commentAnchors = [],
-  selectionComments = [],
+  selectionComments = noComments,
   onSelectCommentAnchor,
 }: MarkdownPreviewProps) {
-  const previewRef = useRef<HTMLDivElement | null>(null);
-  const [selectionDraft, setSelectionDraft] = useState<SelectionDraft | null>(
-    null
-  );
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<SelectionDraft | null>(null);
+  const interactive = Boolean(onSelectCommentAnchor);
+  const markdown = useMemo(() => (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkMath]}
+      rehypePlugins={[
+        rehypeKatex,
+        [rehypeHighlight, { detect: false, ignoreMissing: true }],
+        ...(interactive ? [() => markdownCommentAnchors(selectionComments)] : []),
+      ]}
+      components={markdownComponents}
+    >
+      {content || "暂无内容"}
+    </ReactMarkdown>
+  ), [content, interactive, selectionComments]);
 
-  const selectionCommentList = useMemo(
-    () =>
-      selectionComments.filter(
-        (comment) =>
-          comment.anchorData.type === "element" &&
-          comment.anchorData.kind === "selection" &&
-          comment.anchorData.blockId &&
-          comment.anchorData.startOffset !== undefined &&
-          comment.anchorData.endOffset !== undefined
-      ),
-    [selectionComments]
-  );
-
-  function captureSelection() {
-    if (!onSelectCommentAnchor) {
-      setSelectionDraft(null);
-      return;
-    }
-
+  useEffect(() => {
     const root = previewRef.current;
-    const selection = window.getSelection();
-    if (!root || !selection || selection.rangeCount === 0 || selection.isCollapsed) {
-      setSelectionDraft(null);
-      return;
-    }
-
-    const selectedText = selection.toString();
-    const preview = selectedText.replace(/\s+/g, " ").trim();
-    if (!preview) {
-      setSelectionDraft(null);
-      return;
-    }
-
-    const range = selection.getRangeAt(0);
-    const startBlock = closestCommentBlock(range.startContainer, root);
-    const endBlock = closestCommentBlock(range.endContainer, root);
-    if (!startBlock || !endBlock || startBlock !== endBlock) {
-      setSelectionDraft(null);
-      return;
-    }
-
-    const blockId = startBlock.dataset.commentAnchor;
-    if (!blockId) {
-      setSelectionDraft(null);
-      return;
-    }
-
-    const beforeRange = document.createRange();
-    beforeRange.selectNodeContents(startBlock);
-    beforeRange.setEnd(range.startContainer, range.startOffset);
-    const startOffset = beforeRange.toString().length;
-    const endOffset = startOffset + selectedText.length;
-    const blockText = startBlock.textContent || "";
-    const rect = range.getBoundingClientRect();
-    const rootRect = root.getBoundingClientRect();
-
-    setSelectionDraft({
-      anchor: {
-        type: "element",
-        kind: "selection",
-        selector: selectorForBlock(blockId),
-        blockId,
-        textHash: textHash(blockText),
-        selectedText,
-        startOffset,
-        endOffset,
-        preview: preview.slice(0, 80),
-      },
-      left: rect.left - rootRect.left + rect.width / 2,
-      top: rect.top - rootRect.top - 40,
-    });
-  }
-
-  function addSelectionComment() {
-    if (!selectionDraft) return;
-    onSelectCommentAnchor?.(selectionDraft.anchor);
-    setSelectionDraft(null);
-  }
-
-  const markdownComponents = useMemo<Components>(
-    () => ({
-      h1(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="h1"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      h2(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="h2"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      h3(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="h3"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      p(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="p"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      blockquote(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="blockquote"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      li(props) {
-        const { children, node, className, ...rest } = props;
-        const anchor = findAnchor(node, commentAnchors);
-        if (!anchor) {
-          return (
-            <li className={className} {...rest}>
-              {children}
-            </li>
-          );
-        }
-
-        return (
-          <li
-            data-comment-anchor={anchor.blockId}
-            className={`relative ${className || ""}`}
-            {...rest}
-          >
-            {renderHighlightedChildren(
-              children,
-              selectionCommentList.filter(
-                (comment) =>
-                  comment.anchorData.type === "element" &&
-                  comment.anchorData.blockId === anchor.blockId
-              ),
-              onSelectCommentAnchor
-            )}
-          </li>
-        );
-      },
-      table(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="table"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      pre(props) {
-        const { children, node, ...rest } = props;
-        return (
-          <AnnotatedBlock
-            as="pre"
-            node={node}
-            anchors={commentAnchors}
-            selectionComments={selectionCommentList}
-            onSelectCommentAnchor={onSelectCommentAnchor}
-            {...rest}
-          >
-            {children}
-          </AnnotatedBlock>
-        );
-      },
-      code(props) {
-        const { children, className, node: _node, ...rest } = props;
-        void _node;
-        const language = /language-(\w+)/.exec(className || "")?.[1];
-        const value = String(children).replace(/\n$/, "");
-
-        if (language === "mermaid") {
-          return <MermaidDiagram chart={value} />;
-        }
-
-        return (
-          <code className={className} {...rest}>
-            {children}
-          </code>
-        );
-      },
-    }),
-    [commentAnchors, onSelectCommentAnchor, selectionCommentList]
-  );
+    if (!interactive || !root) return;
+    const capture = () => setDraft(readSelection(root));
+    document.addEventListener("selectionchange", capture);
+    return () => document.removeEventListener("selectionchange", capture);
+  }, [interactive]);
 
   return (
-    <div
-      ref={previewRef}
-      data-selection-comment-root="true"
-      className="prose-prd relative max-w-none"
-      onMouseUp={captureSelection}
-      onKeyUp={captureSelection}
-    >
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[
-          rehypeKatex,
-          [rehypeHighlight, { detect: false, ignoreMissing: true }],
-        ]}
-        components={markdownComponents}
+    <div className="relative">
+      <div
+        ref={previewRef}
+        data-selection-comment-root="true"
+        className="prose-prd max-w-none"
+        onClick={(event) => {
+          const mark = (event.target as Element).closest<HTMLElement>("mark[data-comment-id]");
+          if (!mark || !window.getSelection()?.isCollapsed) return;
+          const comment = selectionComments.find((item) => item.id === mark.dataset.commentId);
+          if (comment) onSelectCommentAnchor?.(comment.anchorData, comment.id);
+        }}
       >
-        {content || "暂无内容"}
-      </ReactMarkdown>
-      {selectionDraft && (
+        {markdown}
+      </div>
+      {draft && (
         <button
           type="button"
           data-selection-comment-action="true"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={addSelectionComment}
-          className="absolute z-20 -translate-x-1/2 rounded-md border border-border bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-lg"
-          style={{
-            left: selectionDraft.left,
-            top: Math.max(selectionDraft.top, 0),
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => {
+            onSelectCommentAnchor?.(draft.anchor);
+            window.getSelection()?.removeAllRanges();
+            setDraft(null);
           }}
+          className="absolute z-20 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-lg"
+          style={{ left: draft.left, top: draft.top }}
         >
           添加注释
         </button>

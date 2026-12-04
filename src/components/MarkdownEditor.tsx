@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, Rocket } from "lucide-react";
-import MarkdownPreview, {
-  type PreviewCommentAnchor,
-} from "@/components/MarkdownPreview";
+import MarkdownPreview from "@/components/MarkdownPreview";
 import type {
   CommentAnchor,
   ReviewComment,
@@ -14,7 +12,6 @@ import type {
 type MarkdownEditorProps = {
   documentId: string;
   initialContent: string;
-  commentAnchors?: PreviewCommentAnchor[];
   selectionComments?: ReviewComment[];
   onSelectCommentAnchor?: (anchor: CommentAnchor) => void;
 };
@@ -22,7 +19,6 @@ type MarkdownEditorProps = {
 export default function MarkdownEditor({
   documentId,
   initialContent,
-  commentAnchors,
   selectionComments,
   onSelectCommentAnchor,
 }: MarkdownEditorProps) {
@@ -117,7 +113,6 @@ export default function MarkdownEditor({
         <div className="min-h-[560px] overflow-auto bg-background p-4">
           <MarkdownPreview
             content={content}
-            commentAnchors={commentAnchors}
             selectionComments={selectionComments}
             onSelectCommentAnchor={onSelectCommentAnchor}
           />

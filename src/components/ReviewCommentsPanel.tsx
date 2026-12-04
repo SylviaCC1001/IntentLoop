@@ -4,35 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, PanelRightClose, SendHorizontal } from "lucide-react";
 
-export type CommentAnchor =
-  | { type: "doc" }
-  | { type: "block"; blockId: string; textHash: string; preview: string }
-  | {
-      type: "element";
-      selector: string;
-      textHash: string;
-      preview: string;
-      kind?: "selection" | "prototype-rect" | "prototype-element";
-      blockId?: string;
-      selectedText?: string;
-      startOffset?: number;
-      endOffset?: number;
-      pagePath?: string;
-      viewKey?: string;
-      pageKey?: string;
-      viewport?: { w: number; h: number };
-      bbox?: { x: number; y: number; w: number; h: number };
-      domAnchor?: {
-        selector: string;
-        xpath?: string;
-        tagName: string;
-        id?: string;
-        className?: string;
-        role?: string;
-        text?: string;
-        fingerprint: string;
-      };
-    };
+import type { CommentAnchor } from "@/lib/db/schema";
+export type { CommentAnchor } from "@/lib/db/schema";
 
 export type ReviewComment = {
   id: string;
@@ -54,6 +27,7 @@ type ReviewCommentsPanelProps = {
   selectedAnchor: CommentAnchor | null;
   activeCommentId?: string | null;
   onCollapse: () => void;
+  onFinishDraft: () => void;
   className?: string;
 };
 
@@ -81,6 +55,7 @@ export default function ReviewCommentsPanel({
   selectedAnchor,
   activeCommentId,
   onCollapse,
+  onFinishDraft,
   className = "",
 }: ReviewCommentsPanelProps) {
   const router = useRouter();
@@ -123,6 +98,7 @@ export default function ReviewCommentsPanel({
 
       setBody("");
       setError("");
+      onFinishDraft();
       router.refresh();
     } catch {
       setError("网络错误");
@@ -195,6 +171,7 @@ export default function ReviewCommentsPanel({
                   onClick={() => {
                     setBody("");
                     setError("");
+                    onFinishDraft();
                   }}
                   disabled={loading}
                   className="rounded-md px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
@@ -230,13 +207,9 @@ export default function ReviewCommentsPanel({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-muted/20 p-3">
-        {comments.length === 0 ? (
-          <div className="rounded-lg border border-border/70 bg-background px-4 py-10 text-center text-sm text-muted-foreground">
-            暂无待处理注释。
-          </div>
-        ) : (
-          comments.map((comment, index) => (
+      {comments.length > 0 && (
+        <div className="min-h-0 space-y-3 overflow-y-auto bg-muted/20 p-3">
+          {comments.map((comment, index) => (
             <article
               key={comment.id}
               id={`review-comment-${comment.id}`}
@@ -295,9 +268,9 @@ export default function ReviewCommentsPanel({
 
               </div>
             </article>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

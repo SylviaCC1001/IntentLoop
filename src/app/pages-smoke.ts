@@ -1406,7 +1406,9 @@ async function assertDocumentDetailPage() {
     const commentId = "page-smoke-comment";
     const resolvedCommentId = "page-smoke-resolved-comment";
     const title = "Page Smoke Document";
-    const content = fullMarkdownSmokeContent(title);
+    const longBody = Array.from({ length: 320 }, (_, i) => `需求条目 ${i + 1}`).join("\n\n");
+    const content = `${fullMarkdownSmokeContent(title)}\n${longBody}\n\n#### 验收范围\n\n尾段结论`;
+    const lastLine = content.split("\n").length;
 
     db.prepare("delete from comments where id = ?").run(commentId);
     db.prepare("delete from comments where id = ?").run(resolvedCommentId);
@@ -1637,6 +1639,33 @@ async function assertDocumentDetailPage() {
       }
       if (reviewHtml.includes(`data-comment-id="${resolvedCommentId}"`)) {
         throw new Error("Expected resolved selection comments to remove document marker");
+      }
+      const lastHeading = `line-${lastLine - 2}`;
+      const lastParagraph = `line-${lastLine}`;
+      if (!reviewHtml.includes(`<h4 data-comment-anchor="${lastHeading}">`) ||
+          !reviewHtml.includes(`<p data-comment-anchor="${lastParagraph}">`)) {
+        throw new Error("Expected the final heading and paragraph of a long PRD to accept comments");
+      }
+      const saved = await fetch(`${baseUrl}/api/documents/${documentId}/comments`, {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          versionId, body: "检查尾部验收范围",
+          anchor: {
+            type: "element", kind: "selection", blockId: lastHeading, endBlockId: lastParagraph,
+            selector: `[data-comment-anchor="${lastHeading}"]`, textHash: "smoke-tail",
+            startOffset: 2, endOffset: 2, selectedText: "范围\n尾段", preview: "范围 尾段",
+          },
+        }),
+      });
+      if (saved.status !== 201) throw new Error("Expected the long PRD comment to save");
+      const { comment } = await saved.json();
+      const refreshed = await fetch(`${baseUrl}/docs/${documentId}?mode=review`, { headers: { Cookie: cookie } });
+      const refreshedHtml = await refreshed.text();
+      for (const text of ["范围", "尾段"]) {
+        if (!refreshedHtml.includes(`data-comment-id="${comment.id}">${text}</mark>`)) {
+          throw new Error(`Expected saved cross-paragraph highlight on ${text}`);
+        }
       }
       if (reviewHtml.includes("锚点行")) {
         throw new Error("Expected review mode to avoid separate line selector for comments");
