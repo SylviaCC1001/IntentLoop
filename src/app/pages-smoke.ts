@@ -868,6 +868,12 @@ async function assertSolutionAssetStructure() {
         headers: { Cookie: cookie },
       });
       const prototypeOnlyHtml = await prototypeOnlyResponse.text();
+      const entryStart = prototypeOnlyHtml.indexOf('aria-label="评审模式"');
+      const prototypeOnlyEntry = prototypeOnlyHtml.slice(entryStart, prototypeOnlyHtml.indexOf("</nav>", entryStart));
+      if (!prototypeOnlyEntry.includes('aria-disabled="true"') ||
+          !prototypeOnlyEntry.includes(`href="/docs/${prototypeOnlyDocumentId}?mode=review&amp;version=${prototypeOnlyVersionId}"`)) {
+        throw new Error("Expected the prototype-only review menu to disable the PRD choice and link directly to prototype review");
+      }
       for (const text of [
         "Prototype Only",
         "mode=joint",
@@ -1019,6 +1025,18 @@ async function assertSolutionAssetStructure() {
         throw new Error(`Expected selected solution versions to return 200, got ${switchedResponse.status}`);
       }
       const switchedHtml = await switchedResponse.text();
+      const menuStart = switchedHtml.indexOf('aria-label="评审模式"');
+      const reviewMenu = switchedHtml.slice(menuStart, switchedHtml.indexOf("</nav>", menuStart));
+      for (const item of [
+        "<details", 'aria-label="选择评审模式"',
+        `href="/docs/${prdV1.body.document.id}?mode=review"`,
+        `href="/docs/${protoV1.body.document.id}?mode=joint&amp;version=${protoV1Id}"`,
+        `href="/docs/${protoV1.body.document.id}?mode=review&amp;version=${protoV1Id}"`,
+      ]) {
+        if (!reviewMenu.includes(item)) {
+          throw new Error(`Expected the solution review dropdown to contain ${item}`);
+        }
+      }
       for (const text of ["PRD V1", "Prototype V1"]) {
         if (!switchedHtml.includes(text)) {
           throw new Error(`Expected selected solution version content to include ${text}`);
@@ -1578,6 +1596,11 @@ async function assertDocumentDetailPage() {
       }
       if (!reviewHtml.includes('data-review-scope-switcher="true"')) {
         throw new Error("Expected review mode to render review scope switching");
+      }
+      if (!reviewHtml.includes('data-document-toolbar="compact"') ||
+          !reviewHtml.includes('aria-label="文档信息"') ||
+          !reviewHtml.includes('aria-label="切换评审模式，当前为需求评审"')) {
+        throw new Error("Expected a compact PRD toolbar with document information and an active review mode");
       }
       if (!reviewHtml.includes("需求评审")) {
         throw new Error("Expected review mode to expose the PRD review scope");
@@ -2540,6 +2563,7 @@ async function assertPrototypeSandboxPage() {
         "原型评审",
         "联合评审",
         "需求评审",
+        'aria-label="切换评审模式，当前为原型评审"',
         "编辑",
         "标注",
         "评论",
@@ -2587,6 +2611,7 @@ async function assertPrototypeSandboxPage() {
       }
       const jointHtml = await jointResponse.text();
       for (const text of [
+        'aria-label="切换评审模式，当前为联合评审"',
         "联合评审",
         "需求评审",
         "原型评审",

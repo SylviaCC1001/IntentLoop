@@ -5,7 +5,6 @@
 /**
  * Owl Files 风格设计 token
  * - 柔和低饱和配色（奶油白、灰蓝）
- * - 大圆角（16/20/24px）
  * - 轻盈阴影（几乎看不见）
  * - 微妙渐变背景
  */
@@ -31,11 +30,11 @@
   --destructive: #f04438;
   --destructive-foreground: #ffffff;
 
-  /* radius - Owl Files 大圆角 */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  /* 圆角：标签、控件、卡片、弹层 */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
 
   /* shadow - 轻盈投影 */
   --shadow-1: 0 1px 3px rgba(15, 23, 42, 0.02), 0 1px 2px rgba(15, 23, 42, 0.015);

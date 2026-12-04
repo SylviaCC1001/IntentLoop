@@ -185,7 +185,7 @@ export default function DocumentCreateDialog({
               role="dialog"
               aria-modal="true"
               aria-labelledby="document-form-title"
-              className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-elev-3"
+              className="w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-elev-3"
             >
               <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
                 <h2 id="document-form-title" className="text-base font-semibold">

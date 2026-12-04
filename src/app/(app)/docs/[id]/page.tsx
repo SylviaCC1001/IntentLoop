@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
-import { ArrowLeft, FileCode2, FileText } from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 import { requirePageAuth } from "@/lib/auth";
 import {
   canModifySolutions,
@@ -15,6 +15,9 @@ import MarkdownReviewWorkspace from "@/components/MarkdownReviewWorkspace";
 import PrototypeSandbox from "@/components/PrototypeSandbox";
 import ResizableJointReviewLayout from "@/components/ResizableJointReviewLayout";
 import VersionHistoryPanel from "@/components/VersionHistoryPanel";
+import ReviewModeMenu from "@/components/ReviewModeMenu";
+import ToolbarDisclosure from "@/components/ToolbarDisclosure";
+import { prototypeModeHref } from "@/lib/solution-review/links";
 
 const statusLabels: Record<string, string> = {
   draft: "草稿",
@@ -57,69 +60,6 @@ function prototypeSrc(storagePath: string | null | undefined) {
     ? storagePath.slice("prototypes/".length)
     : storagePath;
   return `/proto/${normalized}`;
-}
-
-function prototypeModeHref(
-  documentId: string,
-  mode: "preview" | "review" | "joint",
-  versionId?: string | null
-) {
-  const params = new URLSearchParams();
-  params.set("mode", mode);
-  if (versionId) {
-    params.set("version", versionId);
-  }
-  const query = params.toString();
-  return query ? `/docs/${documentId}?${query}` : `/docs/${documentId}`;
-}
-
-function ReviewScopeNav({
-  jointHref,
-  prdHref,
-  prototypeHref,
-  active,
-}: {
-  jointHref?: string | null;
-  prdHref?: string | null;
-  prototypeHref?: string | null;
-  active: "joint" | "prd" | "html";
-}) {
-  const items = [
-    { key: "joint" as const, label: "联合评审", href: jointHref },
-    { key: "prd" as const, label: "需求评审", href: prdHref },
-    { key: "html" as const, label: "原型评审", href: prototypeHref },
-  ];
-
-  return (
-    <nav
-      data-review-scope-switcher="true"
-      className="inline-flex rounded-lg border border-border bg-card p-1"
-    >
-      {items.map((item) => {
-        const className = `rounded-md px-3 py-1.5 text-sm font-medium ${
-          active === item.key
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:text-foreground"
-        }`;
-        if (!item.href) {
-          return (
-            <span
-              key={item.key}
-              aria-disabled="true"
-              className={`${className} cursor-not-allowed opacity-40`}
-            >
-              {item.label}
-            </span>
-          );
-        }
-        return (
-          <Link key={item.key} href={item.href} className={className}>
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
 }
 
 export default async function DocumentDetailPage({
@@ -208,13 +148,6 @@ export default async function DocumentDetailPage({
     document.type !== "md" && query.version
       ? versions.find((version) => version.id === query.version) ?? currentVersion
       : currentVersion;
-  const linkedPrototypeVersion = linkedPrototypeDocument?.currentVersionId
-    ? db
-        .select()
-        .from(schema.versions)
-        .where(eq(schema.versions.id, linkedPrototypeDocument.currentVersionId))
-        .get()
-    : null;
   const reviewingPrd = (document.type === "md" && mode === "review") || mode === "joint";
   const openSelectionComments = canReview && reviewingPrd && linkedPrdDocument && linkedPrdVersion
     ? getOpenReviewComments(db, linkedPrdDocument.id, linkedPrdVersion.id).filter(
@@ -227,68 +160,52 @@ export default async function DocumentDetailPage({
           (anchorData.kind === "prototype-rect" || anchorData.kind === "prototype-element")
       )
     : [];
-  const Icon = document.type === "md" ? FileText : FileCode2;
   const protoSrc = prototypeSrc(selectedPrototypeVersion?.storagePath);
-  const scopePrdHref = linkedPrdDocument ? `/docs/${linkedPrdDocument.id}?mode=review` : null;
-  const scopePrototypeHref = linkedPrototypeDocument
-    ? prototypeModeHref(
-        linkedPrototypeDocument.id,
-        "review",
-        isPrototypeDocument ? selectedPrototypeVersion?.id : linkedPrototypeVersion?.id
-      )
-    : null;
-  const scopeJointHref = linkedPrototypeDocument
-    ? prototypeModeHref(
-        linkedPrototypeDocument.id,
-        "joint",
-        isPrototypeDocument ? selectedPrototypeVersion?.id : linkedPrototypeVersion?.id
-      )
-    : null;
-  const scopeActive =
-    document.type === "md" ? "prd" : mode === "joint" ? "joint" : "html";
+  const backLabel = project ? `返回 ${project.name}` : "返回需求方案";
+  const showReviewMenu = canReview && (mode === "joint" || mode === "review") &&
+    (document.type === "md" || isPrototypeDocument);
+
   return (
-    <div className="space-y-6 p-6">
-      <header className="space-y-4">
+    <div className="min-w-0 space-y-3 px-3 pb-4 pt-2 sm:px-4">
+      <header data-document-toolbar="compact" className="relative flex min-w-0 items-center gap-1.5 border-b border-border pb-2 sm:gap-2">
         <Link
           href={`/solutions/${document.projectId}`}
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          aria-label={backLabel}
+          title={backLabel}
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         >
-          <ArrowLeft size={16} />
-          返回{project ? ` ${project.name}` : "需求方案"}
+          <ArrowLeft size={17} />
         </Link>
-
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-              <Icon size={16} />
-              <span>{document.type.toUpperCase()}</span>
-              <span>·</span>
-              <span>{statusLabels[document.status]}</span>
-              <span>·</span>
-              <span>{document.priority}</span>
-            </div>
-            <h1 className="truncate text-2xl font-semibold">{document.title}</h1>
-            {document.description && (
-              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-                {document.description}
-              </p>
-            )}
-          </div>
-          <div className="shrink-0 rounded-md border border-border px-3 py-2 text-xs text-muted-foreground">
-            更新于 {formatDate(document.updatedAt)}
-          </div>
-        </div>
-
-        {canReview &&
-          ((document.type === "md" && mode === "review") ||
-            (isPrototypeDocument && mode !== "preview")) && (
-            <ReviewScopeNav
-              jointHref={scopeJointHref}
-              prdHref={scopePrdHref}
-              prototypeHref={scopePrototypeHref}
-              active={scopeActive}
-            />
+        <h1 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight sm:text-lg" title={document.title}>
+          {document.title}
+        </h1>
+        <ToolbarDisclosure
+          label="文档信息"
+          trigger={<><Info size={15} /><span className="hidden sm:inline">文档信息</span></>}
+          triggerClassName="h-8 w-8 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:w-auto sm:px-2"
+          panelClassName="w-72 max-w-full p-3 sm:max-w-none"
+        >
+          <p className="break-words text-sm font-medium">{document.title}</p>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+            <dt className="text-muted-foreground">格式</dt><dd>{document.type.toUpperCase()}</dd>
+            <dt className="text-muted-foreground">状态</dt><dd>{statusLabels[document.status]}</dd>
+            <dt className="text-muted-foreground">优先级</dt><dd>{document.priority}</dd>
+            <dt className="text-muted-foreground">更新于</dt><dd>{formatDate(document.updatedAt)}</dd>
+          </dl>
+          {document.description && (
+            <p className="mt-3 whitespace-pre-wrap break-words border-t border-border pt-2 text-sm text-muted-foreground">
+              {document.description}
+            </p>
           )}
+        </ToolbarDisclosure>
+        {showReviewMenu && (
+          <ReviewModeMenu
+            prdId={linkedPrdDocument?.id}
+            prototypeId={linkedPrototypeDocument?.id}
+            prototypeVersionId={isPrototypeDocument ? selectedPrototypeVersion?.id : linkedPrototypeDocument?.currentVersionId}
+            active={document.type === "md" ? "prd" : mode === "joint" ? "joint" : "prototype"}
+          />
+        )}
       </header>
 
       {document.type === "md" && mode === "edit" && (

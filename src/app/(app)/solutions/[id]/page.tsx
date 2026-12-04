@@ -16,6 +16,7 @@ import {
   FileCode2,
   FileText,
   FileUp,
+  Info,
   MessageSquareText,
   Paperclip,
   UploadCloud,
@@ -38,6 +39,8 @@ import { getSolutionReviewData } from "@/lib/solution-review";
 import ReviewIssueLedger from "@/components/ReviewIssueLedger";
 import AssetVersionSheet from "@/components/AssetVersionSheet";
 import SolutionAssetUploadDialog from "@/components/SolutionAssetUploadDialog";
+import ReviewModeMenu from "@/components/ReviewModeMenu";
+import { prototypeModeHref } from "@/lib/solution-review/links";
 import DocumentActions from "@/components/DocumentActions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -142,18 +145,6 @@ function getSelectedVersion(
     (versionId ? versions.find((version) => version.id === versionId) : null) ??
     getCurrentVersion(document, versions)
   );
-}
-
-function prototypeModeHref(
-  documentId: string,
-  mode: "preview" | "review" | "joint",
-  versionId?: string | null
-) {
-  const params = new URLSearchParams();
-  if (mode !== "review") params.set("mode", mode);
-  if (versionId) params.set("version", versionId);
-  const query = params.toString();
-  return query ? `/docs/${documentId}?${query}` : `/docs/${documentId}`;
 }
 
 function solutionVersionHref({
@@ -290,14 +281,14 @@ function ReadStatusSummary({ summaries }: { summaries: ProjectReadSummary[] }) {
   const previewSummaries = readSummaries.slice(0, 3);
 
   return (
-    <details data-solution-read-status-panel="true" className="group relative shrink-0">
+    <details data-solution-read-status-panel="true" className="group shrink-0 sm:relative">
       <summary className="inline-flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-primary hover:text-foreground [&::-webkit-details-marker]:hidden">
         <span className="inline-flex items-center gap-1.5">
           <UsersRound size={13} />
-          阅读 {readSummaries.length}/{summaries.length}
+          <span className="sr-only md:not-sr-only">阅读 </span>{readSummaries.length}/{summaries.length}
         </span>
         {previewSummaries.length > 0 && (
-          <span className="inline-flex items-center pl-1">
+          <span className="hidden items-center pl-1 md:inline-flex">
             {previewSummaries.map((item) => (
               <span
                 key={item.userId}
@@ -352,32 +343,6 @@ function ReadStatusSummary({ summaries }: { summaries: ProjectReadSummary[] }) {
         </div>
       )}
     </details>
-  );
-}
-
-function ReviewEntryButton({ href }: { href: string | null }) {
-  if (!href) {
-    return (
-      <span
-        data-solution-review-entry="header"
-        aria-disabled="true"
-        className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground opacity-45"
-      >
-        <Eye size={14} />
-        评审
-      </span>
-    );
-  }
-
-  return (
-    <Link
-      data-solution-review-entry="header"
-      href={href}
-      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90"
-    >
-      <Eye size={14} />
-      评审
-    </Link>
   );
 }
 
@@ -803,14 +768,6 @@ export default async function SolutionDetailPage({
     prototypeVersions,
     query.prototypeVersion
   );
-  const prdReviewHref = prd ? `/docs/${prd.id}?mode=review` : null;
-  const prototypeReviewHref = prototype
-    ? prototypeModeHref(prototype.id, "review", selectedPrototypeVersion?.id)
-    : null;
-  const jointReviewHref = prototype
-    ? prototypeModeHref(prototype.id, "joint", selectedPrototypeVersion?.id)
-    : null;
-  const reviewEntryHref = jointReviewHref ?? prdReviewHref ?? prototypeReviewHref;
   const activities = buildSolutionActivities({
     documents,
     versions: reviewData?.versions ?? [],
@@ -821,9 +778,9 @@ export default async function SolutionDetailPage({
   return (
     <div data-solution-detail-layout="workspace" className="flex min-w-0 flex-col px-3 py-3 sm:px-4 lg:h-dvh lg:min-h-[28rem] lg:py-4">
       <header data-solution-detail-header="compact" className="relative pb-1">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0 max-w-full sm:flex-1">
-            <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center justify-between gap-1.5 sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
               <Link
                 href="/projects"
                 aria-label="返回需求方案列表"
@@ -832,16 +789,18 @@ export default async function SolutionDetailPage({
               >
                 <ArrowLeft size={17} />
               </Link>
-              <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
+              <h1 title={solution.name} className="min-w-0 truncate text-base font-semibold tracking-tight sm:text-xl">
                 {solution.name}
               </h1>
-              <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+              <span className="hidden shrink-0 text-xs text-muted-foreground lg:inline">
                 更新于 {formatDate(solution.updatedAt)}
               </span>
               {solution.description && (
                 <details className="group shrink-0 sm:relative">
                   <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1 py-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-                    方案说明 <ChevronDown size={12} className="group-open:rotate-180" />
+                    <Info size={15} aria-hidden="true" className="sm:hidden" />
+                    <span className="sr-only sm:not-sr-only">方案说明</span>
+                    <ChevronDown size={12} className="hidden group-open:rotate-180 sm:block" />
                   </summary>
                   <div className="absolute left-0 z-30 mt-2 max-h-64 w-full overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-popover p-3 text-sm shadow-lg sm:w-80">
                     {solution.description}
@@ -851,9 +810,11 @@ export default async function SolutionDetailPage({
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <ReadStatusSummary summaries={readSummaries} />
-            {canReview && <ReviewEntryButton href={reviewEntryHref} />}
+            {canReview && (
+              <ReviewModeMenu prdId={prd?.id} prototypeId={prototype?.id} prototypeVersionId={selectedPrototypeVersion?.id} />
+            )}
             {canDownload && (
               <span className="group relative inline-flex">
                 <a

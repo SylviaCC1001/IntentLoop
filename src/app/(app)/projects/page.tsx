@@ -318,7 +318,7 @@ function ProjectAssetStack({
       >
         <div className="absolute left-1/2 top-1/2 flex h-32 w-24 -translate-x-1/2 -translate-y-1/2 rotate-[-10deg] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-white p-3 shadow-elev-1 dark:bg-slate-800">
           <div
-            className="flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-bold text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-lg font-bold text-white"
             style={{ background: color }}
           >
             {projectName.charAt(0).toUpperCase()}
@@ -398,7 +398,7 @@ export default async function ProjectsPage() {
       </header>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
               <FolderKanban className="h-5 w-5 text-primary" />
@@ -410,7 +410,7 @@ export default async function ProjectsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800">
               <Edit3 className="h-5 w-5 text-slate-600 dark:text-slate-400" />
@@ -422,7 +422,7 @@ export default async function ProjectsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/30">
               <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
@@ -434,7 +434,7 @@ export default async function ProjectsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
+        <div className="rounded-lg border border-border bg-card p-4 shadow-elev-1 transition-shadow hover:shadow-elev-2">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-950/30">
               <FileText className="h-5 w-5 text-amber-600 dark:text-amber-500" />
@@ -474,12 +474,12 @@ export default async function ProjectsPage() {
               <article
                 key={project.id}
                 data-project-card-density="compact"
-                className="group relative grid min-h-[184px] grid-cols-[164px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-2"
+                className="group relative grid min-h-[184px] grid-cols-[164px_minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-card shadow-elev-1 transition-all duration-300 hover:-translate-y-1 hover:shadow-elev-2"
               >
                 <Link
                   href={`/solutions/${project.id}`}
                   aria-label={`打开需求方案：${project.name}`}
-                  className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute inset-0 z-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 {canModify && (
                   <div className="absolute right-2.5 top-2.5 z-20 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

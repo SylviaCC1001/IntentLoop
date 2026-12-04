@@ -204,7 +204,7 @@ export default function ActionsMenu({
             <div
               role="alertdialog"
               aria-modal="true"
-              className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-elev-3"
+              className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-elev-3"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex items-start gap-4 p-6">
